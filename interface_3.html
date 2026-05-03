@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbital Thermoluminescence Simulator</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#07080f;--panel:#0d0f1c;--border:#1e2235;
+  --accent:#00d4ff;--accent2:#ff6b35;--accent3:#7fff6b;
+  --sun:#ffcc00;--text:#c8cfe8;--muted:#4a5070;
+  --mono:'Space Mono',monospace;--sans:'Inter',sans-serif;
+}
+html,body{width:100%;height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);display:flex;flex-direction:column;}
+
+header{display:flex;align-items:center;justify-content:space-between;
+  padding:7px 14px;border-bottom:1px solid var(--border);
+  background:var(--panel);flex-shrink:0;gap:8px;flex-wrap:wrap;}
+.title{font-family:var(--mono);font-size:11px;letter-spacing:.15em;
+  text-transform:uppercase;color:var(--accent);white-space:nowrap;}
+.stats{display:flex;gap:14px;flex-wrap:wrap;}
+.stat{text-align:center;}
+.stat-label{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-family:var(--mono);}
+.stat-value{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent);margin-top:1px;}
+.badge{padding:3px 10px;border:1px solid var(--accent);border-radius:2px;
+  font-size:9px;font-family:var(--mono);letter-spacing:.1em;color:var(--accent);white-space:nowrap;}
+
+.main{display:flex;flex:1;min-height:0;gap:1px;background:var(--border);}
+.left-panel{width:40%;min-width:260px;flex-shrink:0;background:var(--bg);
+  position:relative;display:flex;flex-direction:column;}
+.panel-hdr{padding:6px 12px;font-size:8px;font-family:var(--mono);
+  letter-spacing:.2em;color:var(--muted);text-transform:uppercase;
+  border-bottom:1px solid var(--border);background:var(--panel);flex-shrink:0;}
+#orbitCanvas{flex:1;min-height:0;display:block;width:100%;}
+.right-panel{flex:1;min-width:0;display:flex;flex-direction:column;
+  background:var(--bg);gap:1px;overflow:hidden;}
+.chart-box{flex:1;min-height:0;display:flex;flex-direction:column;
+  background:var(--bg);overflow:hidden;}
+.chart-hdr{padding:6px 12px;font-size:8px;font-family:var(--mono);
+  letter-spacing:.2em;color:var(--muted);text-transform:uppercase;
+  border-bottom:1px solid var(--border);background:var(--panel);
+  flex-shrink:0;display:flex;justify-content:space-between;align-items:center;}
+.chart-hdr span{color:var(--accent2);}
+canvas.chart{flex:1;min-height:0;display:block;width:100%;}
+
+footer{padding:6px 12px;border-top:1px solid var(--border);
+  background:var(--panel);display:flex;align-items:center;
+  gap:10px;flex-shrink:0;flex-wrap:wrap;}
+.ctrl-btn{padding:4px 14px;background:transparent;border:1px solid var(--accent);
+  color:var(--accent);font-family:var(--mono);font-size:10px;cursor:pointer;
+  letter-spacing:.1em;transition:all .15s;white-space:nowrap;}
+.ctrl-btn:hover{background:var(--accent);color:var(--bg);}
+.ctrl-btn.sec{border-color:var(--muted);color:var(--muted);}
+.ctrl-btn.sec:hover{background:var(--muted);color:var(--bg);}
+.knob{display:flex;align-items:center;gap:5px;font-size:9px;
+  font-family:var(--mono);color:var(--muted);white-space:nowrap;}
+.knob .val{color:var(--accent);min-width:34px;display:inline-block;}
+input[type=range]{width:75px;accent-color:var(--accent);cursor:pointer;}
+.progress-bar{flex:1;min-width:50px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;width:0%;}
+.prog-lbl{font-family:var(--mono);font-size:9px;color:var(--muted);min-width:110px;white-space:nowrap;}
+
+.loading-overlay{position:absolute;inset:0;background:rgba(7,8,15,.93);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;z-index:10;font-family:var(--mono);}
+.load-txt{font-size:10px;letter-spacing:.2em;color:var(--accent);text-transform:uppercase;}
+.load-bar-wrap{width:180px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.load-bar{height:100%;background:var(--accent);border-radius:2px;width:0%;transition:width .05s;}
+.orbit-info{position:absolute;bottom:8px;left:10px;font-family:var(--mono);
+  font-size:8px;color:var(--muted);letter-spacing:.04em;line-height:1.9;}
+</style>
+<script nonce="xu2Gyx3CPpPRohU1" type="text/javascript" src="//self.adblockultimate.net/manager.js?tm=1777712702&amp;lg=true" guid="{409511E6-E8CA-4914-944A-EE033CB764B5}" inwhitelist="false" status="true" autohide="true"></script></head>
+<body>
+
+<header>
+  <div class="title">▸ Orbital Thermoluminescence Simulator</div>
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">Distance</div>
+      <div class="stat-value" id="s-dist">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Temp (K)</div>
+      <div class="stat-value" id="s-temp" style="color:#ffcc00">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Trap n/N</div>
+      <div class="stat-value" id="s-trap" style="color:#7fff6b">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Velocity</div>
+      <div class="stat-value" id="s-vel" style="color:#ff6b35">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Sim Time</div>
+      <div class="stat-value" id="s-time" style="color:#c8cfe8;font-size:11px">—</div>
+    </div>
+  </div>
+  <div class="badge">KENDRAPARA · H5</div>
+</header>
+
+<div class="main">
+  <div class="left-panel">
+    <div class="panel-hdr">Heliocentric Orbital Path</div>
+    <canvas id="orbitCanvas"></canvas>
+    <div class="orbit-info" id="orbitInfo"></div>
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="load-txt" id="loadTxt">Initialising…</div>
+      <div class="load-bar-wrap"><div class="load-bar" id="loadBar"></div></div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="chart-box" style="border-bottom:1px solid var(--border)">
+      <div class="chart-hdr">
+        Temperature Profile (K)
+        <span id="ct-label">—</span>
+      </div>
+      <canvas class="chart" id="tempCanvas"></canvas>
+    </div>
+    <div class="chart-box">
+      <div class="chart-hdr">
+        Trap Occupancy n̄ [250–260 °C] · Kendrapara
+        <span id="ct-nobs" style="color:#7fff6b">n̄_obs = 0.229</span>
+      </div>
+      <canvas class="chart" id="tlCanvas"></canvas>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <button class="ctrl-btn" id="btnPlay">▶ PLAY</button>
+  <button class="ctrl-btn sec" id="btnReset">↺ RESET</button>
+
+  <div class="knob">
+    <label>Sim Speed</label>
+    <input type="range" id="spdSlider" min="0.1" max="3" step="0.1" value="0.5">
+    <span class="val" id="spdLbl">0.5×</span>
+  </div>
+
+  <div class="knob">
+    <label>Orbit Speed</label>
+    <input type="range" id="orbSlider" min="0.1" max="5" step="0.1" value="0.6">
+    <span class="val" id="orbLbl">0.6×</span>
+  </div>
+
+  <div class="knob">
+    <label>a (AU)</label>
+    <input type="range" id="aSlider" min="1.0" max="2.5" step="0.01" value="1.88">
+    <span class="val" id="aLbl">1.88</span>
+  </div>
+
+  <div class="knob">
+    <label>e</label>
+    <input type="range" id="eSlider" min="0.05" max="0.75" step="0.01" value="0.44">
+    <span class="val" id="eLbl">0.44</span>
+  </div>
+
+  <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+  <div class="prog-lbl" id="progLbl">0.0000 Ma / 0.5000 Ma</div>
+</footer>
+
+<script>
+// ─── Constants ───────────────────────────────────────────────
+const kb       = 8.617343e-5;
+const stefan   = 5.670374e-8;
+const abs_c    = 0.65;
+const emis_c   = 0.85;
+const H_sol    = 1361;
+const yr_s     = 3600*24*365.25;
+const AU_km    = 1.495978707e8;
+const GM_km    = 1.327124e11;
+const GY_KA_S  = 1/(1000*365.25*24*3600);
+const TMAX_MYR = 0.5;
+
+// Kendrapara 250-260°C
+const KP = {
+  ddot : 61*GY_KA_S,
+  D0   : 2707.08,
+  a_t  : 1.000005,
+  Et   : 1.277911,
+  s    : Math.pow(10, 10.936564),
+  b    : 1.623495,
+  rhop : Math.pow(10, -5.564222),
+  s_ath: 3e15,
+  nobs : 0.229219
+};
+const magic = KP.ddot / KP.D0;
+
+// ─── Orbit state ─────────────────────────────────────────────
+let ORB = { a:1.88, e:0.44 };
+
+// ─── Kepler ──────────────────────────────────────────────────
+function solveKepler(M, e) {
+  let E = M + e*Math.sin(M);
+  for (let i=0; i<60; i++) {
+    const d = (M - E + e*Math.sin(E))/(1 - e*Math.cos(E));
+    E += d;
+    if (Math.abs(d)<1e-12) break;
+  }
+  return E;
+}
+function rFromE(E) { return ORB.a*(1 - ORB.e*Math.cos(E)); }
+function posFromE(E) {
+  const b = ORB.a*Math.sqrt(1 - ORB.e*ORB.e);
+  return { x: ORB.a*Math.cos(E) - ORB.a*ORB.e, y: b*Math.sin(E) };
+}
+function tempFromR(r) {
+  return Math.pow((abs_c*0.25*H_sol)/(emis_c*stefan*r*r), 0.25);
+}
+function velFromR(r) {
+  return Math.sqrt(GM_km*(2/(r*AU_km) - 1/(ORB.a*AU_km)));
+}
+
+// ─── Athermal arrays ─────────────────────────────────────────
+const nrp = 12;
+const rp_arr  = new Float64Array(nrp);
+const pr_arr  = new Float64Array(nrp);
+const ath_arr = new Float64Array(nrp);
+let npr = 0;
+
+function buildAthermal() {
+  npr = 0;
+  for (let k=0; k<nrp; k++) {
+    rp_arr[k] = 0.01 + 2.49*k/(nrp-1);
+    pr_arr[k] = 3*(rp_arr[k]**2)*Math.exp(-(rp_arr[k]**3));
+    ath_arr[k] = KP.s_ath*Math.exp(-(KP.rhop**(-1/3))*rp_arr[k]);
+    npr += pr_arr[k];
+  }
+}
+
+// ─── Simulation storage ──────────────────────────────────────
+const STORE_N = 800;
+let sim_t  = new Float32Array(STORE_N);
+let sim_nN = new Float32Array(STORE_N);
+let simReady = false;
+let storeIdx = 0;
+let nN_state = new Float64Array(nrp);
+
+function runSim(onDone) {
+  storeIdx = 0;
+  simReady = false;
+  nN_state = new Float64Array(nrp);
+  sim_t    = new Float32Array(STORE_N);
+  sim_nN   = new Float32Array(STORE_N);
+
+  const T_orb_yr = Math.sqrt(ORB.a**3);
+  const dt_yr    = T_orb_yr/4;
+  const dt_s     = dt_yr*yr_s;
+  const Nsteps   = Math.ceil(TMAX_MYR*1e6/dt_yr);
+  const storeEvery = Math.max(1, Math.floor(Nsteps/STORE_N));
+
+  // Pre-compute 4 temperatures per orbit
+  const T4 = new Float64Array(4);
+  for (let j=0; j<4; j++) {
+    const M = 2*Math.PI*j/4;
+    const E = solveKepler(M, ORB.e);
+    T4[j] = tempFromR(ORB.a*(1 - ORB.e*Math.cos(E)));
+  }
+
+  const CHUNK = 25000;
+  let step = 0;
+
+  function doChunk() {
+    const end = Math.min(step+CHUNK, Nsteps);
+    for (let i=step; i<end; i++) {
+      const T      = T4[i%4];
+      const inv_th = KP.s*Math.exp(-KP.Et/(kb*T));
+      for (let k=0; k<nrp; k++) {
+        const n   = Math.max(0, Math.min(1, nN_state[k]));
+        const xkd = -KP.a_t*magic*Math.pow(Math.max(1-n,1e-15), KP.a_t-1)
+                    - KP.b*Math.pow(Math.max(n,1e-15), KP.b-1)*inv_th
+                    - ath_arr[k];
+        const xk  = magic*Math.pow(Math.max(1-n,1e-15), KP.a_t)
+                    - Math.pow(Math.max(n,1e-15), KP.b)*inv_th
+                    - ath_arr[k]*n;
+        const den = 1 - dt_s*xkd;
+        nN_state[k] = Math.max(0, Math.min(1, n + xk*dt_s/(den||1)));
+      }
+      if (i%storeEvery===0 && storeIdx<STORE_N) {
+        let sum=0;
+        for (let k=0; k<nrp; k++) sum += nN_state[k]*pr_arr[k];
+        sim_nN[storeIdx] = sum/npr;
+        sim_t[storeIdx]  = i*dt_yr/1e6;
+        storeIdx++;
+      }
+    }
+    const pct = (end/Nsteps*100).toFixed(0);
+    document.getElementById('loadBar').style.width = pct+'%';
+    document.getElementById('loadTxt').textContent = `Computing TL… ${pct}%`;
+    step = end;
+    if (step<Nsteps) setTimeout(doChunk, 0);
+    else onDone();
+  }
+  doChunk();
+}
+
+// ─── Canvases ────────────────────────────────────────────────
+const orbitC = document.getElementById('orbitCanvas');
+const tempC  = document.getElementById('tempCanvas');
+const tlC    = document.getElementById('tlCanvas');
+const oCtx   = orbitC.getContext('2d');
+const tCtx   = tempC.getContext('2d');
+const lCtx   = tlC.getContext('2d');
+
+function resizeAll() {
+  const lp   = orbitC.parentElement;
+  const phdr = lp.querySelector('.panel-hdr');
+  orbitC.width  = Math.max(1, lp.clientWidth);
+  orbitC.height = Math.max(1, lp.clientHeight - (phdr?phdr.offsetHeight:24));
+
+  const rp  = tempC.closest('.right-panel');
+  const rpW = Math.max(1, rp?rp.clientWidth:window.innerWidth*0.6);
+  const rpH = Math.max(1, rp?rp.clientHeight:window.innerHeight*0.7);
+  const th1 = tempC.closest('.chart-box')?.querySelector('.chart-hdr')?.offsetHeight||28;
+  const th2 = tlC.closest('.chart-box')?.querySelector('.chart-hdr')?.offsetHeight||28;
+
+  tempC.width  = rpW;
+  tempC.height = Math.max(1, Math.floor(rpH/2)-th1-1);
+  tlC.width    = rpW;
+  tlC.height   = Math.max(1, Math.floor(rpH/2)-th2-1);
+}
+
+// ─── Animation state ─────────────────────────────────────────
+let playing       = false;
+let lastTs        = null;
+let curSimMyr     = 0;
+let visualPhase   = 0;
+let speedFac      = 0.5;
+let orbitSpeedFac = 0.6;
+let curR=1.5, curT=220, curV=25, curNn=0;
+const SIM_MA_PER_S = 0.004;
+
+// Stars (static)
+let _stars = null;
+function getStars(W,H) {
+  if (!_stars) _stars = Array.from({length:150}, ()=>({
+    xf:Math.random(), yf:Math.random(),
+    r:Math.random()*1.2+0.2, b:0.12+Math.random()*0.22
+  }));
+  return _stars;
+}
+
+// ─── Auto-fit orbit scale ────────────────────────────────────
+function orbitLayout(W,H) {
+  const a=ORB.a, e=ORB.e;
+  const b=a*Math.sqrt(1-e*e);
+  const pad=0.12;
+  const scale_x=(W*(1-2*pad))/(2*a);
+  const scale_y=(H*(1-2*pad))/(2*b);
+  const scale=Math.min(scale_x,scale_y);
+  // Place Sun so full ellipse fits: orbit centre is at (-ae,0) from Sun
+  // Total x span: a(1+e) right of Sun, a(1-e) left... but centre is at -ae from Sun
+  // So Sun position cx: such that the whole ellipse (centre at cx-ae*scale) fits
+  // Centre of ellipse at (cx - ae*scale), half-width a*scale
+  // Left edge: cx - ae*scale - a*scale = cx - a(1+e)*scale >= pad*W
+  // Right edge: cx - ae*scale + a*scale = cx + a(1-e)*scale <= (1-pad)*W
+  // From left: cx >= pad*W + a(1+e)*scale
+  // From right: cx <= (1-pad)*W - a(1-e)*scale
+  // Average: cx = ((pad*W + a(1+e)*scale) + ((1-pad)*W - a(1-e)*scale)) / 2
+  const cx = (pad*W + a*(1+e)*scale + (1-pad)*W - a*(1-e)*scale)/2;
+  const cy = H/2;
+  return {scale, cx, cy, b};
+}
+
+// ─── Draw orbit ──────────────────────────────────────────────
+function drawOrbit(E_vis) {
+  const W=orbitC.width, H=orbitC.height;
+  const {scale,cx,cy,b} = orbitLayout(W,H);
+  const a=ORB.a, e=ORB.e;
+
+  oCtx.clearRect(0,0,W,H);
+  oCtx.fillStyle='#07080f';
+  oCtx.fillRect(0,0,W,H);
+
+  // Stars
+  getStars(W,H).forEach(s=>{
+    oCtx.beginPath();
+    oCtx.arc(s.xf*W, s.yf*H, s.r, 0, 2*Math.PI);
+    oCtx.fillStyle=`rgba(200,207,232,${s.b})`;
+    oCtx.fill();
+  });
+
+  // AU rings from Sun
+  const maxAU = a*(1+e)+0.5;
+  for (let r_au=0.5; r_au<=maxAU; r_au+=0.5) {
+    const px=r_au*scale;
+    if (px>W*1.2) break;
+    oCtx.beginPath();
+    oCtx.arc(cx,cy,px,0,2*Math.PI);
+    oCtx.strokeStyle=r_au===1.0?'rgba(0,212,255,0.13)':'rgba(255,255,255,0.04)';
+    oCtx.lineWidth=r_au===1.0?1.5:0.7;
+    oCtx.setLineDash(r_au===1.0?[4,4]:[]);
+    oCtx.stroke();
+    oCtx.setLineDash([]);
+    if (cx+px<W-4) {
+      oCtx.fillStyle='rgba(74,80,112,0.65)';
+      oCtx.font='8px Space Mono,monospace';
+      oCtx.textAlign='left';
+      oCtx.fillText(r_au.toFixed(1)+' AU', cx+px+3, cy-3);
+    }
+  }
+  // Earth label
+  if (cx+scale<W-20) {
+    oCtx.fillStyle='rgba(0,212,255,0.38)';
+    oCtx.font='7px Space Mono,monospace';
+    oCtx.textAlign='left';
+    oCtx.fillText('Earth', cx+1.0*scale+3, cy+12);
+  }
+
+  // Ellipse
+  oCtx.save();
+  oCtx.translate(cx-a*e*scale, cy);
+  oCtx.beginPath();
+  oCtx.ellipse(0,0, a*scale, b*scale, 0, 0, 2*Math.PI);
+  oCtx.strokeStyle='rgba(110,70,200,0.5)';
+  oCtx.lineWidth=1.5;
+  oCtx.stroke();
+  oCtx.restore();
+
+  // Trail
+  for (let t=0; t<50; t++) {
+    const frac=t/50;
+    const E_tr=E_vis-(1-frac)*0.85;
+    const p=posFromE(E_tr);
+    oCtx.beginPath();
+    oCtx.arc(cx+p.x*scale, cy+p.y*scale, 1.5, 0, 2*Math.PI);
+    oCtx.fillStyle=`rgba(0,212,255,${frac*0.32})`;
+    oCtx.fill();
+  }
+
+  // Sun glow
+  const sg=oCtx.createRadialGradient(cx,cy,0,cx,cy,28);
+  sg.addColorStop(0,'rgba(255,220,50,1)');
+  sg.addColorStop(0.35,'rgba(255,160,0,0.5)');
+  sg.addColorStop(1,'rgba(255,100,0,0)');
+  oCtx.beginPath(); oCtx.arc(cx,cy,28,0,2*Math.PI);
+  oCtx.fillStyle=sg; oCtx.fill();
+  oCtx.beginPath(); oCtx.arc(cx,cy,7,0,2*Math.PI);
+  oCtx.fillStyle='#ffdd33'; oCtx.fill();
+
+  // Meteoroid
+  const mp=posFromE(E_vis);
+  const mX=cx+mp.x*scale, mY=cy+mp.y*scale;
+  const mg=oCtx.createRadialGradient(mX,mY,0,mX,mY,10);
+  mg.addColorStop(0,'rgba(0,212,255,0.8)'); mg.addColorStop(1,'rgba(0,212,255,0)');
+  oCtx.beginPath(); oCtx.arc(mX,mY,10,0,2*Math.PI);
+  oCtx.fillStyle=mg; oCtx.fill();
+  oCtx.beginPath(); oCtx.arc(mX,mY,5,0,2*Math.PI);
+  oCtx.fillStyle='#00d4ff'; oCtx.strokeStyle='#fff'; oCtx.lineWidth=1;
+  oCtx.fill(); oCtx.stroke();
+
+  // Distance / temp label near meteoroid
+  const lx = mX<W/2 ? mX+10 : mX-10;
+  oCtx.textAlign = mX<W/2?'left':'right';
+  oCtx.fillStyle='rgba(0,212,255,0.9)';
+  oCtx.font='9px Space Mono,monospace';
+  oCtx.fillText(`${curR.toFixed(2)} AU`, lx, mY-9);
+  oCtx.fillStyle='rgba(255,204,0,0.85)';
+  oCtx.fillText(`${curT.toFixed(0)} K`, lx, mY+5);
+
+  // Perihelion/Aphelion
+  const pp=posFromE(0), ap=posFromE(Math.PI);
+  oCtx.fillStyle='rgba(255,68,102,0.9)';
+  oCtx.beginPath(); oCtx.arc(cx+pp.x*scale,cy+pp.y*scale,3.5,0,2*Math.PI); oCtx.fill();
+  oCtx.fillStyle='rgba(255,68,102,0.5)'; oCtx.font='7px Space Mono,monospace';
+  oCtx.textAlign='left';
+  oCtx.fillText('PERI', cx+pp.x*scale+5, cy+pp.y*scale-3);
+  oCtx.fillStyle='rgba(74,80,112,0.8)';
+  oCtx.beginPath(); oCtx.arc(cx+ap.x*scale,cy+ap.y*scale,3,0,2*Math.PI); oCtx.fill();
+  oCtx.fillStyle='rgba(74,80,112,0.65)';
+  oCtx.fillText('APH', cx+ap.x*scale+5, cy+ap.y*scale+10);
+
+  document.getElementById('orbitInfo').innerHTML=
+    `a = ${ORB.a.toFixed(2)} AU &nbsp;|&nbsp; e = ${ORB.e.toFixed(2)} &nbsp;|&nbsp; T = ${Math.sqrt(ORB.a**3).toFixed(2)} yr`;
+}
+
+// ─── Draw temperature chart ──────────────────────────────────
+function drawTempChart() {
+  const W=tempC.width, H=tempC.height;
+  const p={l:46,r:10,t:8,b:26};
+  const pw=W-p.l-p.r, ph=H-p.t-p.b;
+  tCtx.clearRect(0,0,W,H);
+  tCtx.fillStyle='#07080f'; tCtx.fillRect(0,0,W,H);
+
+  const Tp=tempFromR(ORB.a*(1-ORB.e));
+  const Ta=tempFromR(ORB.a*(1+ORB.e));
+  const Tmin=Math.floor(Ta*0.88/10)*10;
+  const Tmax=Math.ceil(Tp*1.1/10)*10;
+  const Trng=Tmax-Tmin;
+
+  document.getElementById('ct-label').textContent=
+    `Perihelion: ${Tp.toFixed(0)} K  |  Aphelion: ${Ta.toFixed(0)} K`;
+
+  tCtx.strokeStyle='rgba(30,34,53,1)'; tCtx.lineWidth=1;
+  for (let T=Tmin; T<=Tmax; T+=20) {
+    const y=p.t+ph-(T-Tmin)/Trng*ph;
+    tCtx.beginPath(); tCtx.moveTo(p.l,y); tCtx.lineTo(p.l+pw,y); tCtx.stroke();
+    tCtx.fillStyle='rgba(74,80,112,0.8)'; tCtx.font='8px Space Mono,monospace';
+    tCtx.textAlign='right'; tCtx.fillText(T,p.l-4,y+3);
+  }
+
+  const T_orb_yr=Math.sqrt(ORB.a**3);
+  const winMyr=8*T_orb_yr/1e6;
+  const tStart=Math.max(0, curSimMyr-winMyr);
+  tCtx.beginPath(); let first=true;
+  for (let i=0; i<=300; i++) {
+    const t_Myr=tStart+(curSimMyr-tStart)*i/300;
+    const t_yr_in=(t_Myr*1e6)%T_orb_yr;
+    const M=2*Math.PI*t_yr_in/T_orb_yr;
+    const E=solveKepler(M,ORB.e);
+    const r=ORB.a*(1-ORB.e*Math.cos(E));
+    const T=tempFromR(r);
+    const x=p.l+i/300*pw;
+    const y=p.t+ph-(T-Tmin)/Trng*ph;
+    if (first){tCtx.moveTo(x,y);first=false;}else tCtx.lineTo(x,y);
+  }
+  tCtx.strokeStyle='#ffcc00'; tCtx.lineWidth=1.8; tCtx.stroke();
+
+  const cy2=p.t+ph-(curT-Tmin)/Trng*ph;
+  tCtx.beginPath(); tCtx.moveTo(p.l+pw,p.t); tCtx.lineTo(p.l+pw,p.t+ph);
+  tCtx.strokeStyle='rgba(255,204,0,0.22)'; tCtx.lineWidth=1;
+  tCtx.setLineDash([3,3]); tCtx.stroke(); tCtx.setLineDash([]);
+  tCtx.beginPath(); tCtx.arc(p.l+pw,cy2,4.5,0,2*Math.PI);
+  tCtx.fillStyle='#ffcc00'; tCtx.fill();
+
+  tCtx.fillStyle='rgba(74,80,112,0.65)'; tCtx.font='8px Space Mono,monospace';
+  tCtx.textAlign='center';
+  tCtx.fillText(`Last 8 orbits  (${(winMyr*1000).toFixed(2)} kyr)`,p.l+pw/2,H-5);
+  tCtx.save(); tCtx.translate(10,H/2); tCtx.rotate(-Math.PI/2);
+  tCtx.fillText('Temperature (K)',0,0); tCtx.restore();
+}
+
+// ─── Draw TL chart ───────────────────────────────────────────
+function drawTLChart() {
+  const W=tlC.width, H=tlC.height;
+  const p={l:46,r:14,t:8,b:26};
+  const pw=W-p.l-p.r, ph=H-p.t-p.b;
+  lCtx.clearRect(0,0,W,H); lCtx.fillStyle='#07080f'; lCtx.fillRect(0,0,W,H);
+
+  lCtx.strokeStyle='rgba(30,34,53,1)'; lCtx.lineWidth=1;
+  for (let yn=0; yn<=1.0; yn+=0.2) {
+    const y=p.t+ph-yn*ph;
+    lCtx.beginPath(); lCtx.moveTo(p.l,y); lCtx.lineTo(p.l+pw,y); lCtx.stroke();
+    lCtx.fillStyle='rgba(74,80,112,0.8)'; lCtx.font='8px Space Mono,monospace';
+    lCtx.textAlign='right'; lCtx.fillText(yn.toFixed(1),p.l-4,y+3);
+  }
+  for (let tx=0; tx<=0.5; tx+=0.1) {
+    const x=p.l+(tx/0.5)*pw;
+    lCtx.beginPath(); lCtx.moveTo(x,p.t); lCtx.lineTo(x,p.t+ph); lCtx.stroke();
+    if (tx>0){
+      lCtx.fillStyle='rgba(74,80,112,0.7)'; lCtx.font='8px Space Mono,monospace';
+      lCtx.textAlign='center'; lCtx.fillText(tx.toFixed(1),x,H-5);
+    }
+  }
+
+  // n_obs dashed line
+  const ny=p.t+ph-KP.nobs*ph;
+  lCtx.beginPath(); lCtx.moveTo(p.l,ny); lCtx.lineTo(p.l+pw,ny);
+  lCtx.strokeStyle='rgba(127,255,107,0.38)'; lCtx.lineWidth=1;
+  lCtx.setLineDash([5,4]); lCtx.stroke(); lCtx.setLineDash([]);
+  lCtx.fillStyle='rgba(127,255,107,0.55)'; lCtx.font='8px Space Mono,monospace';
+  lCtx.textAlign='left';
+  lCtx.fillText(`n̄_obs=${KP.nobs.toFixed(3)}`,p.l+4,ny-4);
+
+  if (storeIdx>1) {
+    const ci=Math.min(storeIdx-1, Math.floor(curSimMyr/TMAX_MYR*(storeIdx-1)));
+
+    // Fill
+    const grad=lCtx.createLinearGradient(p.l,0,p.l+pw,0);
+    grad.addColorStop(0,'rgba(0,212,255,0.03)');
+    grad.addColorStop(1,'rgba(0,212,255,0.11)');
+    lCtx.beginPath(); lCtx.moveTo(p.l,p.t+ph);
+    for (let i=0;i<=ci;i++) {
+      const x=p.l+(sim_t[i]/TMAX_MYR)*pw;
+      const y=p.t+ph-sim_nN[i]*ph;
+      lCtx.lineTo(x,y);
+    }
+    lCtx.lineTo(p.l+(sim_t[ci]/TMAX_MYR)*pw, p.t+ph);
+    lCtx.closePath(); lCtx.fillStyle=grad; lCtx.fill();
+
+    // Line
+    lCtx.beginPath();
+    for (let i=0;i<=ci;i++) {
+      const x=p.l+(sim_t[i]/TMAX_MYR)*pw;
+      const y=p.t+ph-sim_nN[i]*ph;
+      i===0?lCtx.moveTo(x,y):lCtx.lineTo(x,y);
+    }
+    lCtx.strokeStyle='#00d4ff'; lCtx.lineWidth=2; lCtx.stroke();
+
+    // Dot
+    const dx=p.l+(sim_t[ci]/TMAX_MYR)*pw;
+    const dy=p.t+ph-sim_nN[ci]*ph;
+    lCtx.beginPath(); lCtx.moveTo(dx,p.t); lCtx.lineTo(dx,p.t+ph);
+    lCtx.strokeStyle='rgba(0,212,255,0.22)'; lCtx.lineWidth=1;
+    lCtx.setLineDash([3,3]); lCtx.stroke(); lCtx.setLineDash([]);
+    lCtx.beginPath(); lCtx.arc(dx,dy,5,0,2*Math.PI);
+    lCtx.fillStyle='#00d4ff'; lCtx.strokeStyle='#fff'; lCtx.lineWidth=1.5;
+    lCtx.fill(); lCtx.stroke();
+
+    curNn=sim_nN[ci];
+  }
+
+  lCtx.fillStyle='rgba(74,80,112,0.65)'; lCtx.font='8px Space Mono,monospace';
+  lCtx.textAlign='center'; lCtx.fillText('Time (Myr)',p.l+pw/2,H-5);
+  lCtx.save(); lCtx.translate(10,H/2); lCtx.rotate(-Math.PI/2);
+  lCtx.fillText('n̄  (trap occupancy)',0,0); lCtx.restore();
+}
+
+// ─── Stats ───────────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('s-dist').textContent=curR.toFixed(3)+' AU';
+  document.getElementById('s-temp').textContent=curT.toFixed(1)+' K';
+  document.getElementById('s-trap').textContent=(curNn*100).toFixed(1)+'%';
+  document.getElementById('s-vel').textContent=curV.toFixed(1)+' km/s';
+  document.getElementById('s-time').textContent=(curSimMyr*1000).toFixed(2)+' kyr';
+  const pct=curSimMyr/TMAX_MYR;
+  document.getElementById('progFill').style.width=(pct*100).toFixed(1)+'%';
+  document.getElementById('progLbl').textContent=
+    `${curSimMyr.toFixed(4)} Ma / ${TMAX_MYR.toFixed(3)} Ma`;
+}
+
+// ─── Animation loop ──────────────────────────────────────────
+function animFrame(ts) {
+  if (lastTs===null) lastTs=ts;
+  const dt=Math.min((ts-lastTs)/1000, 0.05);
+  lastTs=ts;
+
+  if (playing && simReady) {
+    curSimMyr=Math.min(TMAX_MYR, curSimMyr+SIM_MA_PER_S*speedFac*dt);
+
+    // Visual orbit: 1 orbit per (T_orb_yr * 4 / orbitSpeedFac) wall-seconds
+    const T_orb_yr=Math.sqrt(ORB.a**3);
+    const wallPerOrbit=T_orb_yr*4/orbitSpeedFac;
+    visualPhase=(visualPhase + 2*Math.PI/wallPerOrbit*dt) % (2*Math.PI);
+
+    if (curSimMyr>=TMAX_MYR) {
+      playing=false;
+      document.getElementById('btnPlay').textContent='▶ PLAY';
+    }
+  }
+
+  const E_vis=solveKepler(visualPhase, ORB.e);
+  curR=ORB.a*(1-ORB.e*Math.cos(E_vis));
+  curT=tempFromR(curR);
+  curV=velFromR(curR);
+
+  drawOrbit(E_vis);
+  drawTempChart();
+  drawTLChart();
+  updateStats();
+
+  requestAnimationFrame(animFrame);
+}
+
+// ─── Controls ────────────────────────────────────────────────
+document.getElementById('btnPlay').addEventListener('click', ()=>{
+  if (!simReady) return;
+  if (curSimMyr>=TMAX_MYR) curSimMyr=0;
+  playing=!playing;
+  lastTs=null;
+  document.getElementById('btnPlay').textContent=playing?'⏸ PAUSE':'▶ PLAY';
+});
+
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  playing=false; lastTs=null; curSimMyr=0; visualPhase=0;
+  document.getElementById('btnPlay').textContent='▶ PLAY';
+});
+
+document.getElementById('spdSlider').addEventListener('input', function() {
+  speedFac=parseFloat(this.value);
+  document.getElementById('spdLbl').textContent=speedFac.toFixed(1)+'×';
+});
+
+document.getElementById('orbSlider').addEventListener('input', function() {
+  orbitSpeedFac=parseFloat(this.value);
+  document.getElementById('orbLbl').textContent=orbitSpeedFac.toFixed(1)+'×';
+});
+
+let debounceTimer = null;
+
+function onOrbitChange() {
+  ORB.a = parseFloat(document.getElementById('aSlider').value);
+  ORB.e = parseFloat(document.getElementById('eSlider').value);
+  document.getElementById('aLbl').textContent = ORB.a.toFixed(2);
+  document.getElementById('eLbl').textContent = ORB.e.toFixed(2);
+
+  // Immediately reset everything so TL chart goes blank
+  playing       = false;
+  curSimMyr     = 0;
+  visualPhase   = 0;
+  simReady      = false;
+  curNn         = 0;
+  storeIdx      = 0;
+  sim_t         = new Float32Array(STORE_N);
+  sim_nN        = new Float32Array(STORE_N);
+
+  document.getElementById('btnPlay').textContent = '▶ PLAY';
+  document.getElementById('progFill').style.width = '0%';
+  document.getElementById('progLbl').textContent  = '0.0000 Ma / 0.5000 Ma';
+  document.getElementById('loadingOverlay').style.display = 'flex';
+  document.getElementById('loadBar').style.width = '0%';
+  document.getElementById('loadTxt').textContent = 'Recomputing for new orbit…';
+
+  // Debounce: wait 300ms after slider stops moving before running full simulation
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    buildAthermal();
+    runSim(() => {
+      simReady = true;
+      document.getElementById('loadingOverlay').style.display = 'none';
+    });
+  }, 300);
+}
+
+document.getElementById('aSlider').addEventListener('input', onOrbitChange);
+document.getElementById('eSlider').addEventListener('input', onOrbitChange);
+
+window.addEventListener('resize', resizeAll);
+
+// ─── Init ────────────────────────────────────────────────────
+function init() {
+  resizeAll();
+  buildAthermal();
+  runSim(()=>{
+    simReady=true;
+    document.getElementById('loadingOverlay').style.display='none';
+  });
+  requestAnimationFrame(animFrame);
+}
+init();
+</script>
+</body>
+</html>
